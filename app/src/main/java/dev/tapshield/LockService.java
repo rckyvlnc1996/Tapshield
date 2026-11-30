@@ -31,6 +31,8 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -317,6 +319,7 @@ public class LockService extends Service implements SensorEventListener {
         locked = true;
         taps = 0;
         shield.requestFocus();
+        hideSystemBars();
         flashHint(unlockHint());
     }
 
@@ -327,6 +330,24 @@ public class LockService extends Service implements SensorEventListener {
         try { wm.removeView(shield); } catch (RuntimeException ignored) { }
         locked = false;
         updateBubbleVisibility();
+    }
+
+    /** Hides the status bar and navigation bar so the whole screen is black. */
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = shield.getWindowInsetsController();
+            if (c != null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+            }
+        }
+        shield.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
     private String unlockHint() {
@@ -416,7 +437,8 @@ public class LockService extends Service implements SensorEventListener {
                 int m = am.getMode();
                 if (m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL) unlock();
             }
-            if (!locked) updateBubbleVisibility();
+            if (locked) hideSystemBars(); // hide again if a swipe brought the bars back
+            else updateBubbleVisibility();
             h.postDelayed(this, 1000);
         }
     };
