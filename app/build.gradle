@@ -7,7 +7,7 @@ android {
         applicationId 'dev.tapshield'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('BUILD_NUMBER') ?: '1') as int
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
         versionName "0.1." + (System.getenv('BUILD_NUMBER') ?: '1')
     }
     compileOptions {
