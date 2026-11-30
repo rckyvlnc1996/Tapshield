@@ -44,7 +44,12 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          gradle assembleDebug --no-daemon
+          set -o pipefail
+          if ! gradle assembleDebug --no-daemon 2>&1 | tee build.log; then
+            # Show the errors as annotations, which can be read without signing in.
+            grep -E "error:|ERROR|What went wrong|> " build.log | head -25 | sed 's/^/::error::/'
+            exit 1
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk TapShield.apk
 
       - uses: actions/upload-artifact@v4
