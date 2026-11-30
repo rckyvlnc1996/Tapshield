@@ -47,7 +47,9 @@ jobs:
           set -o pipefail
           if ! gradle assembleDebug --no-daemon 2>&1 | tee build.log; then
             # Show the errors as annotations, which can be read without signing in.
-            grep -E "error:|ERROR|What went wrong|> " build.log | head -25 | sed 's/^/::error::/'
+            grep -E "error:" build.log | head -15 | sed 's/^/::error::/'
+            echo "::error::$(grep -A 12 'What went wrong' build.log | head -40 | tr '\n' '|')"
+            echo "::error::$(grep -B 3 -A 8 -i 'exception' build.log | head -30 | tr '\n' '|')"
             exit 1
           fi
           cp app/build/outputs/apk/debug/app-debug.apk TapShield.apk
