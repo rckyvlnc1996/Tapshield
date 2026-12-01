@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
@@ -60,6 +61,19 @@ public class MainActivity extends Activity {
         root.setPadding(dp(20), dp(20), dp(20), dp(40));
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
+        sv.setClipToPadding(false);
+        // Android 15+ draws apps edge to edge: keep the content clear of the status and nav bars.
+        sv.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
         setContentView(sv);
 
         TextView title = text("TapShield", 26);

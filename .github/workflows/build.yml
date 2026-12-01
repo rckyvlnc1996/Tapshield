@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Set this repo secret to build the signed Play Store bundle (TapShield.aab).
+      UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,7 +24,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       # A stable signing key lets each new APK install over the previous one.
       - name: Signing key
@@ -70,3 +73,46 @@ jobs:
           body: Tap **TapShield.apk** below to download, then open it to install.
           files: TapShield.apk
           make_latest: true
+
+      # ---- Google Play bundle (only when the UPLOAD_KEY_PASSWORD secret is set) ----
+
+      - name: Play upload key
+        if: env.UPLOAD_KEY_PASSWORD != ''
+        run: |
+          if [ ${#UPLOAD_KEY_PASSWORD} -lt 20 ]; then
+            echo "::error::UPLOAD_KEY_PASSWORD must be at least 20 characters."
+            exit 1
+          fi
+          if [ ! -f ci/upload.keystore ]; then
+            # Created once, locked with the secret password. Google Play App Signing holds the
+            # real app key; this upload key can be reset in Play Console if ever needed.
+            keytool -genkeypair -keystore ci/upload.keystore -storetype PKCS12 \
+              -storepass "$UPLOAD_KEY_PASSWORD" -alias upload -keypass "$UPLOAD_KEY_PASSWORD" \
+              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=TapShield"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add ci/upload.keystore
+            git commit -m "Add Play upload key [skip ci]"
+            git pull --rebase && git push
+          fi
+          keytool -list -keystore ci/upload.keystore -storepass "$UPLOAD_KEY_PASSWORD" >/dev/null \
+            || { echo "::error::UPLOAD_KEY_PASSWORD does not open ci/upload.keystore."; exit 1; }
+
+      - name: Build Play bundle
+        if: env.UPLOAD_KEY_PASSWORD != ''
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          gradle bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab TapShield.aab
+
+      - uses: actions/upload-artifact@v4
+        if: env.UPLOAD_KEY_PASSWORD != ''
+        with:
+          name: tapshield-play-bundle
+          path: TapShield.aab
+          if-no-files-found: error
+
+      - name: No Play bundle
+        if: env.UPLOAD_KEY_PASSWORD == ''
+        run: echo "::notice::Add the UPLOAD_KEY_PASSWORD repo secret to also build TapShield.aab for Google Play."

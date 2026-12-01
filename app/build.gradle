@@ -1,14 +1,35 @@
 plugins { id 'com.android.application' }
 
+// Release signing for Google Play. CI sets these from the UPLOAD_KEY_PASSWORD secret;
+// without them only the debug APK can be built.
+def uploadKeystore = rootProject.file('ci/upload.keystore')
+def uploadPassword = System.getenv('UPLOAD_KEY_PASSWORD')
+
 android {
     namespace 'dev.tapshield'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'dev.tapshield'
         minSdk 24
-        targetSdk 34
+        targetSdk 36
         versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
         versionName "0.1." + (System.getenv('BUILD_NUMBER') ?: '1')
+    }
+    signingConfigs {
+        if (uploadKeystore.exists() && uploadPassword) {
+            release {
+                storeFile uploadKeystore
+                storePassword uploadPassword
+                keyAlias 'upload'
+                keyPassword uploadPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (uploadKeystore.exists() && uploadPassword) signingConfig signingConfigs.release
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
