@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -32,7 +34,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private Prefs prefs;
     private LinearLayout root;
-    private Button overlayBtn, serviceBtn, usageBtn, appsBtn;
+    private Button overlayBtn, serviceBtn, appsBtn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -55,10 +57,23 @@ public class MainActivity extends Activity {
                 getResources().getDisplayMetrics()));
     }
 
+    // One accent, one surface, two text greys. Everything on screen is built from these.
+    static final int BG = 0xFF121316, CARD = 0xFF1C1D22, LINE = 0xFF2A2B31;
+    static final int INK = 0xFFF2F1EE, MUTED = 0xFF9C9CA3, ACCENT = 0xFFFFB547, ON_ACCENT = 0xFF1A1407;
+
+    private TextView overlayStatus, usageStatus;
+    private View usageRow, appsRow;
+    private LinearLayout card;
+
     private void buildUi() {
+        getWindow().getDecorView().setBackgroundColor(BG);
+        if (Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(BG);
+            getWindow().setNavigationBarColor(BG);
+        }
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(20), dp(20), dp(40));
+        root.setPadding(dp(20), dp(28), dp(20), dp(40));
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
         sv.setClipToPadding(false);
@@ -76,64 +91,73 @@ public class MainActivity extends Activity {
         });
         setContentView(sv);
 
-        TextView title = text("TapShield", 26);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView title = text("TapShield", 28, INK);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         root.addView(title);
-        root.addView(text("Block accidental touches while a game or video keeps running. "
-                + "Tap the floating lock to cover the screen; unlock it the way you choose below.", 14));
+        TextView intro = text("Lock the screen against stray touches. "
+                + "Whatever is playing keeps playing.", 15, MUTED);
+        intro.setPadding(0, dp(6), 0, dp(20));
+        root.addView(intro);
 
-        header("Get started");
-        overlayBtn = button("", v -> startActivity(new Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
-        serviceBtn = button("", v -> toggleService());
-        button("Lock now (test it here)", v -> {
-            if (!Settings.canDrawOverlays(this)) { toast("Allow 'Display over other apps' first"); return; }
+        // Setup: the permission is a status row, the service is the main button.
+        newCard(null);
+        overlayStatus = statusRow("Display over other apps", "Needed to draw the lock",
+                v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()))));
+        serviceBtn = primary("", v -> toggleService());
+        overlayBtn = secondary("Lock now", v -> {
+            if (!Settings.canDrawOverlays(this)) { toast("Allow \u201cDisplay over other apps\u201d first"); return; }
             LockService.send(this, LockService.ACTION_LOCK);
         });
-        root.addView(text("Tip: add the \"Lock touch\" tile to Quick Settings to lock from any app.", 13));
+        TextView tip = text("Add the \u201cLock touch\u201d tile to Quick Settings to lock from any app.", 13, MUTED);
+        tip.setPadding(0, dp(12), 0, 0);
+        card.addView(tip);
 
-        header("How to unlock");
+        newCard("Unlock with");
         radio("unlock", prefs.unlock(),
                 new String[]{Prefs.UNLOCK_DOUBLE, Prefs.UNLOCK_TRIPLE, Prefs.UNLOCK_HOLD},
-                new String[]{"Double-tap", "Triple-tap", "Hold for 1.5 seconds"});
+                new String[]{"Double-tap", "Triple-tap", "Press and hold for 1.5 seconds"});
 
-        header("Lock screen look");
+        newCard("While locked");
         radio("look", prefs.look(),
                 new String[]{Prefs.LOOK_BLACK, Prefs.LOOK_DIM, Prefs.LOOK_CLEAR},
-                new String[]{"Black (saves the most battery)", "Dimmed (app still faintly visible)",
-                        "See-through (watch the app, touches still blocked)"});
-        toggle("Lower brightness while locked", prefs.dimBrightness(), (c, on) -> save("dimBrightness", on));
-        toggle("Keep screen on while locked", prefs.keepScreenOn(), (c, on) -> save("keepScreenOn", on));
-        toggle("Pocket mode: lock and go fully black when the phone is covered",
+                new String[]{"Black screen \u00b7 uses the least battery",
+                        "Dimmed \u00b7 the app shows through faintly",
+                        "See-through \u00b7 watch normally, touches still blocked"});
+        divider();
+        toggle("Lower brightness", prefs.dimBrightness(), (c, on) -> save("dimBrightness", on));
+        toggle("Keep the screen on", prefs.keepScreenOn(), (c, on) -> save("keepScreenOn", on));
+        toggle("Pocket mode \u00b7 lock and go black when covered",
                 prefs.pocket(), (c, on) -> save("pocket", on));
-        toggle("Unlock automatically for incoming calls", prefs.unlockOnCall(),
+        toggle("Unlock for incoming calls", prefs.unlockOnCall(),
                 (c, on) -> save("unlockOnCall", on));
 
-        header("When to show the floating lock");
+        newCard("Show the lock button");
         radio("show", prefs.show(),
                 new String[]{Prefs.SHOW_ALWAYS, Prefs.SHOW_APPS},
-                new String[]{"Always", "Only in apps I choose"});
-        usageBtn = button("", v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        appsBtn = button("", v -> pickApps());
+                new String[]{"Everywhere", "Only in apps I pick"});
+        usageStatus = statusRow("Usage access", "Lets TapShield see which app is open",
+                v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        usageRow = (View) usageStatus.getTag();
+        appsBtn = secondary("", v -> pickApps());
+        appsRow = appsBtn;
 
         refreshButtons();
     }
 
     private void refreshButtons() {
-        if (overlayBtn == null) return;
+        if (serviceBtn == null) return;
         boolean overlay = Settings.canDrawOverlays(this);
-        overlayBtn.setText(overlay ? "✓ Display over other apps: allowed"
-                : "1. Allow 'Display over other apps'");
-        overlayBtn.setEnabled(!overlay);
-        serviceBtn.setText(LockService.running ? "Turn off floating lock" : "2. Turn on floating lock");
+        setStatus(overlayStatus, overlay);
+        serviceBtn.setText(LockService.running ? "Turn off floating lock" : "Turn on floating lock");
         serviceBtn.setEnabled(overlay);
+        serviceBtn.setAlpha(overlay ? 1f : 0.4f);
         boolean apps = Prefs.SHOW_APPS.equals(prefs.show());
-        boolean usage = LockService.hasUsageAccess(this);
-        usageBtn.setVisibility(apps ? View.VISIBLE : View.GONE);
-        usageBtn.setText(usage ? "✓ Usage access: allowed" : "Allow usage access (to detect the open app)");
-        usageBtn.setEnabled(!usage);
-        appsBtn.setVisibility(apps ? View.VISIBLE : View.GONE);
-        appsBtn.setText("Choose apps (" + prefs.apps().size() + " selected)");
+        setStatus(usageStatus, LockService.hasUsageAccess(this));
+        usageRow.setVisibility(apps ? View.VISIBLE : View.GONE);
+        appsRow.setVisibility(apps ? View.VISIBLE : View.GONE);
+        int n = prefs.apps().size();
+        appsBtn.setText(n == 0 ? "Pick apps" : "Pick apps \u00b7 " + n + " chosen");
     }
 
     private void toggleService() {
@@ -168,7 +192,7 @@ public class MainActivity extends Activity {
             checked[i] = chosen.contains(items.get(i)[1]);
         }
         new AlertDialog.Builder(this)
-                .setTitle("Show the lock button in…")
+                .setTitle("Show the lock button in")
                 .setMultiChoiceItems(labels, checked, (d, i, on) -> {
                     if (on) chosen.add(items.get(i)[1]); else chosen.remove(items.get(i)[1]);
                 })
@@ -189,45 +213,131 @@ public class MainActivity extends Activity {
         if (LockService.running) LockService.send(this, LockService.ACTION_REFRESH);
     }
 
-    private TextView text(String s, float sp) {
+    private TextView text(String s, float sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setPadding(0, dp(4), 0, dp(4));
+        t.setTextColor(color);
+        t.setLineSpacing(0, 1.15f);
         return t;
     }
 
-    private void header(String s) {
-        TextView t = text(s, 18);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(22), 0, dp(6));
-        root.addView(t);
+    private GradientDrawable round(int fill, int stroke, float radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(dp(radiusDp));
+        if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
     }
 
-    private Button button(String label, View.OnClickListener l) {
+    /** Starts a new rounded section; later rows are added to it. */
+    private void newCard(String label) {
+        if (label != null) {
+            TextView t = text(label.toUpperCase(java.util.Locale.ROOT), 12, MUTED);
+            t.setLetterSpacing(0.08f);
+            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            t.setPadding(dp(4), dp(24), 0, dp(8));
+            root.addView(t);
+        }
+        card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(12), dp(16), dp(14));
+        card.setBackground(round(CARD, 0, 16));
+        root.addView(card);
+    }
+
+    private void divider() {
+        View v = new View(this);
+        v.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.setMargins(0, dp(8), 0, dp(4));
+        card.addView(v, lp);
+    }
+
+    /** A titled row whose right side reads "Allowed" or offers an "Allow" button. Returns the status. */
+    private TextView statusRow(String title, String sub, View.OnClickListener allow) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, dp(10));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(text(title, 16, INK));
+        texts.addView(text(sub, 13, MUTED));
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView status = text("", 14, ACCENT);
+        status.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        status.setPadding(dp(14), dp(8), dp(14), dp(8));
+        status.setOnClickListener(allow);
+        status.setTag(row);
+        row.addView(status);
+        card.addView(row);
+        return status;
+    }
+
+    private void setStatus(TextView status, boolean allowed) {
+        status.setText(allowed ? "Allowed" : "Allow");
+        status.setTextColor(allowed ? MUTED : ON_ACCENT);
+        status.setBackground(allowed ? null : round(ACCENT, 0, 20));
+        status.setClickable(!allowed);
+    }
+
+    private Button primary(String label, View.OnClickListener l) {
+        Button b = baseButton(label, l);
+        b.setTextColor(ON_ACCENT);
+        b.setBackground(round(ACCENT, 0, 14));
+        return b;
+    }
+
+    private Button secondary(String label, View.OnClickListener l) {
+        Button b = baseButton(label, l);
+        b.setTextColor(INK);
+        b.setBackground(round(0, LINE, 14));
+        return b;
+    }
+
+    private Button baseButton(String label, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setStateListAnimator(null);
         b.setOnClickListener(l);
-        root.addView(b);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        lp.topMargin = dp(10);
+        card.addView(b, lp);
         return b;
     }
 
     private void toggle(String label, boolean on, CompoundButton.OnCheckedChangeListener l) {
         Switch s = new Switch(this);
         s.setText(label);
+        s.setTextColor(INK);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         s.setChecked(on);
-        s.setPadding(0, dp(10), 0, dp(10));
+        s.setPadding(0, dp(12), 0, dp(12));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, 0xFFC9C9CE}));
+        s.setTrackTintList(new ColorStateList(states, new int[]{0x66FFB547, 0xFF3A3B42}));
         s.setOnCheckedChangeListener(l);
-        root.addView(s);
+        card.addView(s);
     }
 
     private void radio(String key, String current, String[] values, String[] labels) {
         RadioGroup g = new RadioGroup(this);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        ColorStateList tint = new ColorStateList(states, new int[]{ACCENT, MUTED});
         for (int i = 0; i < values.length; i++) {
             RadioButton r = new RadioButton(this);
             r.setId(View.generateViewId());
             r.setText(labels[i]);
+            r.setTextColor(INK);
+            r.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            r.setButtonTintList(tint);
+            r.setPadding(dp(6), dp(10), 0, dp(10));
             r.setTag(values[i]);
             g.addView(r);
             if (values[i].equals(current)) r.setChecked(true);
@@ -237,7 +347,7 @@ public class MainActivity extends Activity {
             refreshService();
             refreshButtons();
         });
-        root.addView(g);
+        card.addView(g);
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

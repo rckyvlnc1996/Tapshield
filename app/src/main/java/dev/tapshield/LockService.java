@@ -177,8 +177,9 @@ public class LockService extends Service implements SensorEventListener {
         bubble.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(0xCC3F51B5);
-        bg.setStroke(dp(2), 0x99FFFFFF);
+        bg.setColor(0xE6121316);
+        bg.setStroke(dp(2), MainActivity.ACCENT);
+        bubble.setColorFilter(MainActivity.ACCENT);
         bubble.setBackground(bg);
         bubble.setContentDescription("Lock touch");
 
@@ -244,7 +245,7 @@ public class LockService extends Service implements SensorEventListener {
         shield.setFocusableInTouchMode(true);
 
         hint = new TextView(this);
-        hint.setTextColor(Color.WHITE);
+        hint.setTextColor(MainActivity.INK);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(dp(24), dp(14), dp(24), dp(14));
@@ -352,9 +353,9 @@ public class LockService extends Service implements SensorEventListener {
 
     private String unlockHint() {
         switch (prefs.unlock()) {
-            case Prefs.UNLOCK_TRIPLE: return "Locked • triple-tap to unlock";
-            case Prefs.UNLOCK_HOLD: return "Locked • hold anywhere to unlock";
-            default: return "Locked • double-tap to unlock";
+            case Prefs.UNLOCK_TRIPLE: return "Triple-tap to unlock";
+            case Prefs.UNLOCK_HOLD: return "Hold anywhere to unlock";
+            default: return "Double-tap to unlock";
         }
     }
 
@@ -375,7 +376,7 @@ public class LockService extends Service implements SensorEventListener {
         int action = e.getActionMasked();
         if (Prefs.UNLOCK_HOLD.equals(mode)) {
             if (action == MotionEvent.ACTION_DOWN) {
-                hint.setText("Keep holding…");
+                hint.setText("Keep holding");
                 hint.setVisibility(View.VISIBLE);
                 h.removeCallbacks(hideHint);
                 h.postDelayed(holdDone, HOLD_MS);
