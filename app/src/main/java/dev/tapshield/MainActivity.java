@@ -102,8 +102,12 @@ public class MainActivity extends Activity {
         // Setup: the permission is a status row, the service is the main button.
         newCard(null);
         overlayStatus = statusRow("Display over other apps", "Needed to draw the lock",
-                v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()))));
+                v -> disclose("Display over other apps",
+                        "TapShield uses this permission to show the floating lock button and to "
+                        + "cover the screen so touches are blocked while another app keeps running.\n\n"
+                        + "It does not read or record what is on your screen.",
+                        new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName()))));
         serviceBtn = primary("", v -> toggleService());
         overlayBtn = secondary("Lock now", v -> {
             if (!Settings.canDrawOverlays(this)) { toast("Allow \u201cDisplay over other apps\u201d first"); return; }
@@ -137,10 +141,27 @@ public class MainActivity extends Activity {
                 new String[]{Prefs.SHOW_ALWAYS, Prefs.SHOW_APPS},
                 new String[]{"Everywhere", "Only in apps I pick"});
         usageStatus = statusRow("Usage access", "Lets TapShield see which app is open",
-                v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+                v -> disclose("Usage access",
+                        "To show the lock button only in the apps you pick, TapShield checks which "
+                        + "app is currently open, using Android's app usage data.\n\n"
+                        + "This check happens only on your phone. TapShield has no internet access, "
+                        + "and app usage data is never stored, collected or shared.",
+                        new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         usageRow = (View) usageStatus.getTag();
         appsBtn = secondary("", v -> pickApps());
         appsRow = appsBtn;
+
+        TextView privacy = text("Privacy policy", 13, MUTED);
+        privacy.setPaintFlags(privacy.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        privacy.setPadding(dp(4), dp(28), 0, dp(8));
+        privacy.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)));
+            } catch (android.content.ActivityNotFoundException e) {
+                toast(PRIVACY_URL);
+            }
+        });
+        root.addView(privacy);
 
         refreshButtons();
     }
@@ -348,6 +369,18 @@ public class MainActivity extends Activity {
             refreshButtons();
         });
         card.addView(g);
+    }
+
+    static final String PRIVACY_URL = "https://github.com/rckyvlnc1996/Tapshield/blob/main/PRIVACY.md";
+
+    /** Google Play "prominent disclosure": explain the permission before opening its settings page. */
+    private void disclose(String title, String why, Intent settings) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(why)
+                .setPositiveButton("Continue", (d, w) -> startActivity(settings))
+                .setNegativeButton("Not now", null)
+                .show();
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

@@ -16,7 +16,7 @@ TapShield puts a small floating lock button on your screen. Tap it and the scree
 • Show the button only in the apps you choose
 • Quick Settings tile and a "Lock now" button in the notification
 
-Good for kids watching videos, cleaning the screen, listening in your pocket, or long games and navigation.
+Handy for watching videos, cleaning the screen, listening with the phone in your pocket, or long games and navigation.
 
 No ads. No internet permission. No data collected.
 
@@ -34,3 +34,11 @@ Video: screen-record turning on the floating lock, opening a video app, tapping 
 
 ## Usage access (if Google asks)
 Optional. Used only to show the lock button in apps the user picked. Nothing is stored or sent.
+
+## Other Play Console answers
+- **Target audience:** 18 and over (keeps the app out of the Families program; don't pick under-13 ages).
+- **Ads:** No. **In-app purchases:** No.
+- **Content rating questionnaire:** Utility/Tools; answer "No" to everything. Expected rating: Everyone.
+- **App access:** All features available without login.
+- **Government / financial / health / news app:** No.
+- **Sensitive permissions:** The app explains "Display over other apps" and "Usage access" in a dialog before opening their settings (prominent disclosure). Usage access is optional.
